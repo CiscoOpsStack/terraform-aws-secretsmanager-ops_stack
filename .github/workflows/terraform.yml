@@ -1,24 +1,14 @@
-# Update name of the repository as the name of the workflow
+# OPSTK-19645 canary only; this branch is never merged.
 name: terraform module
 on:
   workflow_dispatch:
-  # Run on PR open/sync/reopen and when draft → ready (opened alone can be skipped for drafts until ready).
-  pull_request:
-    types:
-      - opened
-      - synchronize
-      - reopened
-      - ready_for_review
-  # Run on every branch push (not only after a PR exists) so docs/fmt can target the branch before or without a PR.
   push:
     branches:
-      - "**"
+      - OPSTK-19645-canary
 
 jobs:
   TERRAFORM_MODULE:
-    # Terraform module workflow reference
-    uses: CiscoOpsStack/ops_stack_github_actions/.github/workflows/terraform_module.yml@main
-    # Org var OPS_STACK_GITHUB_APP_CLIENT_ID + org secret OPS_STACK_GITHUB_APP_PRIVATE_KEY (ops_stack README).
+    uses: CiscoOpsStack/ops_stack_github_actions/.github/workflows/terraform_module.yml@OPSTK-19645-north-star-offline-opa
     secrets: inherit
     with:
       TF_VERSION: 1.9.8
@@ -29,3 +19,27 @@ jobs:
       docs_auto_commit: "true"
       fmt_auto_commit: "true"
       run_ruff: true
+
+  NORTH_STAR_SECURITY:
+    permissions:
+      contents: read
+      id-token: write
+      actions: write
+    uses: CiscoOpsStack/ops_stack_github_actions/.github/workflows/north_star_security.yml@OPSTK-19645-north-star-offline-opa
+    secrets: inherit
+    with:
+      checkout_ref: ${{ github.head_ref || github.ref_name }}
+
+  NORTH_STAR_RELEASE:
+    needs: [TERRAFORM_MODULE, NORTH_STAR_SECURITY]
+    if: ${{ always() }}
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+      id-token: write
+    uses: CiscoOpsStack/ops_stack_github_actions/.github/workflows/north_star_release.yml@OPSTK-19645-north-star-offline-opa
+    secrets: inherit
+    with:
+      json_needs: ${{ toJSON(needs) }}
+      run_tag_and_release: false
